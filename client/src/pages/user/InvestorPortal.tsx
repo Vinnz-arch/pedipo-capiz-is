@@ -66,6 +66,7 @@ export const InvestorPortal: React.FC = () => {
 
   const setActiveParentView = (parent: ParentOpportunityData | null) => {
     setActiveParentId(parent ? parent.id : null);
+    setSearchQuery("");
   };
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
@@ -378,10 +379,6 @@ export const InvestorPortal: React.FC = () => {
 
   // Filter Logic for Child Projects (when drilled into a parent)
   const filteredChildProjects = (activeParentView?.projects || []).filter((child) => {
-    const matchesCategory =
-      selectedCategory === "All" ||
-      child.category?.name === selectedCategory;
-
     const matchesSearch =
       searchQuery.trim() === "" ||
       child.project_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -389,7 +386,7 @@ export const InvestorPortal: React.FC = () => {
       (child.location || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (child.municipality?.name || "").toLowerCase().includes(searchQuery.toLowerCase());
 
-    return matchesCategory && matchesSearch;
+    return matchesSearch;
   });
 
   // Flat list for PDF catalog export
@@ -446,66 +443,68 @@ export const InvestorPortal: React.FC = () => {
 
         {activeTab === "opportunities" ? (
           <>
-            {/* Filter & Search Bar */}
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-          {/* Category Chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 md:pb-0 scrollbar-none">
-            <button
-              onClick={() => setSelectedCategory("All")}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                selectedCategory === "All"
-                  ? "bg-[#002B66] text-white shadow-sm"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
-            >
-              All Categories
-            </button>
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => setSelectedCategory(cat.name)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                  selectedCategory === cat.name
-                    ? "bg-[#002B66] text-white shadow-sm"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
-              >
-                {cat.name}
-              </button>
-            ))}
-          </div>
+            {/* Filter & Search Bar - only shown on parent opportunity catalog view */}
+            {!activeParentView && (
+              <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+                {/* Category Chips */}
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-2 md:pb-0 scrollbar-none">
+                  <button
+                    onClick={() => setSelectedCategory("All")}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                      selectedCategory === "All"
+                        ? "bg-[#002B66] text-white shadow-sm"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    All Categories
+                  </button>
+                  {categories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      onClick={() => setSelectedCategory(cat.name)}
+                      className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                        selectedCategory === cat.name
+                          ? "bg-[#002B66] text-white shadow-sm"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      {cat.name}
+                    </button>
+                  ))}
+                </div>
 
-          {/* Search Box & Refresh */}
-          <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
-            <div className="relative w-full md:w-64">
-              <Search className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search investment projects..."
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-[#002B66]/20 focus:border-[#002B66] transition-all"
-              />
-            </div>
-            <button
-              onClick={() => loadPublishedOpportunities()}
-              disabled={isLoading}
-              title="Refresh Portal Listings"
-              className="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-all cursor-pointer shrink-0 border border-slate-200"
-            >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin text-blue-600" : ""}`} />
-            </button>
-            <button
-              onClick={handleExportPdf}
-              disabled={isLoading || filteredOpportunities.length === 0 || isExportingPdf}
-              title="Export Opportunities Catalog to Official PDF"
-              className="flex items-center gap-1.5 px-3 py-2.5 bg-gradient-to-r from-[#002B66] to-[#003399] hover:from-[#003399] hover:to-[#002B7F] text-white rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 shadow-xs active:scale-95 disabled:opacity-50"
-            >
-              <FileDown className={`w-4 h-4 ${isExportingPdf ? "animate-bounce" : ""}`} />
-              <span className="hidden sm:inline">Export PDF</span>
-            </button>
-          </div>
-        </div>
+                {/* Search Box & Refresh & Export */}
+                <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
+                  <div className="relative w-full md:w-64">
+                    <Search className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search investment projects..."
+                      className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-[#002B66]/20 focus:border-[#002B66] transition-all"
+                    />
+                  </div>
+                  <button
+                    onClick={() => loadPublishedOpportunities()}
+                    disabled={isLoading}
+                    title="Refresh Portal Listings"
+                    className="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-all cursor-pointer shrink-0 border border-slate-200"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin text-blue-600" : ""}`} />
+                  </button>
+                  <button
+                    onClick={handleExportPdf}
+                    disabled={isLoading || filteredOpportunities.length === 0 || isExportingPdf}
+                    title="Export Opportunities Catalog to Official PDF"
+                    className="flex items-center gap-1.5 px-3 py-2.5 bg-gradient-to-r from-[#002B66] to-[#003399] hover:from-[#003399] hover:to-[#002B7F] text-white rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 shadow-xs active:scale-95 disabled:opacity-50"
+                  >
+                    <FileDown className={`w-4 h-4 ${isExportingPdf ? "animate-bounce" : ""}`} />
+                    <span className="hidden sm:inline">Export PDF</span>
+                  </button>
+                </div>
+              </div>
+            )}
 
         {/* Opportunities / Parent Groups Grid */}
         {isLoading ? (
@@ -560,6 +559,18 @@ export const InvestorPortal: React.FC = () => {
                   <ChevronLeft className="w-4 h-4" />
                   <span>All Opportunities</span>
                 </button>
+              </div>
+            </div>
+
+            {/* Child Projects Header */}
+            <div className="flex items-center justify-between pt-1">
+              <div>
+                <h3 className="text-base font-black text-slate-900 tracking-tight">
+                  PROJECT LOCATIONS
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {activeParentView.projects?.length || 0} Projects registered under {activeParentView.name}
+                </p>
               </div>
             </div>
 

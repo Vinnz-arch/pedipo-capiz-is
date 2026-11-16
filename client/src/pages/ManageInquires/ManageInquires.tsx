@@ -459,11 +459,6 @@ export const ManageInquiries: React.FC = () => {
         {/* Top Header & Actions */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="text-xs text-muted-foreground font-semibold mb-1 flex items-center gap-1.5">
-              <span>Registry</span>
-              <span className="text-muted-foreground/50">&rsaquo;</span>
-              <span className="text-primary font-bold">Inquiry Management</span>
-            </div>
             <h1 className="text-3xl font-extrabold text-[#0B2545] tracking-tight">
               Inquiry Management Registry
             </h1>

@@ -632,17 +632,6 @@ export const InvestmentManagement: React.FC = () => {
         {/* Top Header & Actions */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="text-xs text-muted-foreground font-semibold mb-1 flex items-center gap-1.5">
-              <span>Registry</span>
-              <span className="text-muted-foreground/50">&rsaquo;</span>
-              <span className="text-primary font-bold">Investment Management</span>
-              {activeParentView && (
-                <>
-                  <span className="text-muted-foreground/50">&rsaquo;</span>
-                  <span className="text-blue-700 font-bold">{activeParentView.name}</span>
-                </>
-              )}
-            </div>
             <h1 className="text-2xl md:text-3xl font-black text-[#0B2545] tracking-tight">
               {activeParentView ? activeParentView.name : "Investment Management"}
             </h1>

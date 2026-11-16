@@ -4,7 +4,7 @@ import ClientMainLayout from "@/components/client-portal/ClientMainLayout";
 import { MsmeService, type MsmeRequestData } from "@/services/MsmeService";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { notify } from "@/util/notify";
-import { downloadFileDirectly } from "@/util/fileDownload";
+import { DocumentViewerModal } from "@/components/documents/DocumentViewerModal";
 import { 
   Briefcase, 
   Plus, 
@@ -15,25 +15,23 @@ import {
   User, 
   HelpCircle, 
   X, 
-  AlertCircle,
+  AlertCircle, 
   ChevronRight,
+  ChevronDown,
   Loader2,
-  Download,
   Search,
   Building2,
   Calendar,
   Layers,
   Sparkles,
-  Phone,
-  Mail,
   ShieldCheck,
   Check,
-  FileCheck2,
-  FolderOpen
+  FolderOpen,
+  Eye
 } from "lucide-react";
 
 export const MsmeAssistance: React.FC = () => {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const clientUser = JSON.parse(localStorage.getItem("client_user") || "{}");
   const [requests, setRequests] = useState<MsmeRequestData[]>([]);
   const [selectedRequest, setSelectedRequest] = useState<MsmeRequestData | null>(null);
@@ -42,6 +40,13 @@ export const MsmeAssistance: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "COMPLETED">("ALL");
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [viewingDoc, setViewingDoc] = useState<{
+    title: string;
+    file_name: string;
+    file_path: string;
+    file_type?: string;
+  } | null>(null);
 
   // Form Fields
   const [companyName, setCompanyName] = useState("");
@@ -135,6 +140,17 @@ export const MsmeAssistance: React.FC = () => {
     }
   }, [searchParams, requests]);
 
+  const handleSelectRequest = (req: MsmeRequestData) => {
+    setSelectedRequest(req);
+    const newParams = new URLSearchParams(searchParams);
+    newParams.set("id", String(req.id));
+    setSearchParams(newParams, { replace: true });
+    const trackerEl = document.getElementById("msme-live-tracker");
+    if (trackerEl) {
+      trackerEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, setter: (file: File | null) => void) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -148,6 +164,7 @@ export const MsmeAssistance: React.FC = () => {
       notify.warning("Required Fields", "Please populate all request fields.");
       return;
     }
+
     if (!requestLetterFile) {
       notify.warning("Upload Required", "Please upload a Request Letter PDF or image.");
       return;
@@ -233,7 +250,8 @@ export const MsmeAssistance: React.FC = () => {
     {
       num: 1,
       title: "Submit & Verify",
-      action: "Verification of documents & stamp received.",
+      shortTitle: "Intake & Verify",
+      action: "Intake verification of documents & official stamp received.",
       statusKey: "Submitted",
       time: "5 minutes",
       officer: "Administrative Officer II",
@@ -241,7 +259,8 @@ export const MsmeAssistance: React.FC = () => {
     {
       num: 2,
       title: "LEDIP Officer Review",
-      action: "Review request & requirements with LEDIP Officer.",
+      shortTitle: "LEDIP Review",
+      action: "Review request & pertinent requirements with LEDIP Officer.",
       statusKey: "Under Review",
       time: "15 minutes",
       officer: "Administrative Officer II",
@@ -249,7 +268,8 @@ export const MsmeAssistance: React.FC = () => {
     {
       num: 3,
       title: "BDD Endorsement",
-      action: "Endorse to the Business Development Division (BDD).",
+      shortTitle: "BDD Endorsement",
+      action: "Endorse to the Business Development Division (BDD) for action.",
       statusKey: "Endorsed",
       time: "15 minutes",
       officer: "LEDIP Officer",
@@ -257,15 +277,17 @@ export const MsmeAssistance: React.FC = () => {
     {
       num: 4,
       title: "Action Plan",
-      action: "Act on request & assemble business assistance bundle.",
+      shortTitle: "Action Plan",
+      action: "Act on request & assemble business facilitation assistance package.",
       statusKey: "Processing",
-      time: "Varies depending on nature of request",
+      time: "Turnaround varies by request scope",
       officer: "Supervising Administrative Officer",
     },
     {
       num: 5,
       title: "Completion",
-      action: "Inform client/MSME of specific actions taken & deliver response.",
+      shortTitle: "Assistance Done",
+      action: "Inform client/MSME of specific actions taken & deliver official response.",
       statusKey: "Completed",
       time: "5 minutes",
       officer: "Supervising Administrative Officer",
@@ -285,7 +307,7 @@ export const MsmeAssistance: React.FC = () => {
       case "Completed":
         return 4;
       default:
-        return -1;
+        return 0;
     }
   };
 
@@ -295,6 +317,7 @@ export const MsmeAssistance: React.FC = () => {
       const matchesSearch = 
         req.company_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         req.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        `#REQ-${String(req.id).padStart(3, "0")}`.toLowerCase().includes(searchQuery.toLowerCase()) ||
         String(req.id).includes(searchQuery);
 
       if (!matchesSearch) return false;
@@ -310,6 +333,21 @@ export const MsmeAssistance: React.FC = () => {
   const totalCount = requests.length;
   const completedCount = requests.filter((r) => r.status === "Completed").length;
   const activeCount = totalCount - completedCount;
+
+  const faqs = [
+    {
+      q: "How long does MSME assistance processing take?",
+      a: "Simple transactions (such as trade fair participation, marketing endorsements, or basic product promotion) are processed within 3 to 7 working days. Complex transactions involving inter-agency requirements or multi-agency technical assistance may take up to 20 working days under the Capiz Citizen's Charter."
+    },
+    {
+      q: "Are there any service fees for availing of MSME assistance?",
+      a: "None. All developmental, marketing, and processing assistance provided by the Business Development Division (BDD) under the Provincial Government of Capiz is 100% free of charge and government-subsidized."
+    },
+    {
+      q: "What documents are required to avail of business assistance?",
+      a: "A formal Request Letter signed by the enterprise owner or authorized representative detailing the specific support needed, along with supporting business documents (such as Mayor's Permit, DTI Registration, or product photos)."
+    }
+  ];
 
   return (
     <ClientMainLayout>
@@ -395,20 +433,289 @@ export const MsmeAssistance: React.FC = () => {
           </div>
         </div>
 
-        {/* Division Summary & Guidelines Cards */}
+        {/* ------------------------------------------------------------- */}
+        {/* SECTION 1: LIVE MSME STATUS TRACKER (HORIZONTAL 5 STEPS)      */}
+        {/* ------------------------------------------------------------- */}
+        <div id="msme-live-tracker">
+          {selectedRequest ? (
+            <div className="bg-white border border-slate-200/80 rounded-3xl p-6 md:p-8 shadow-xs space-y-6">
+              {/* Top Bar: Enterprise Info & Status */}
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-3 py-1 rounded-full bg-[#002B66] text-white font-mono font-bold text-xs shadow-xs">
+                      #REQ-{String(selectedRequest.id).padStart(3, "0")}
+                    </span>
+                    {(() => {
+                      const statusInfo = getStatusBadge(selectedRequest.status);
+                      return (
+                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold tracking-wide border ${statusInfo.bg}`}>
+                          <span className={`w-2 h-2 rounded-full ${statusInfo.dot}`} />
+                          <span>{statusInfo.label}</span>
+                        </span>
+                      );
+                    })()}
+                    <span className="text-xs text-slate-500 font-semibold flex items-center gap-1 bg-slate-100 px-2.5 py-0.5 rounded-lg">
+                      <Layers className="w-3.5 h-3.5 text-slate-400" />
+                      {selectedRequest.classification}
+                    </span>
+                  </div>
+
+                  <h2 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">
+                    {selectedRequest.company_name}
+                  </h2>
+
+                  <p className="text-xs text-slate-600 font-medium">
+                    <strong className="text-slate-800">Assistance Scope:</strong> {selectedRequest.description}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3 text-xs text-slate-500 self-start lg:self-center shrink-0">
+                  <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-3.5 py-2 rounded-xl">
+                    <Calendar className="w-4 h-4 text-slate-400" />
+                    <span>Submitted {new Date(selectedRequest.created_at || "").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* HORIZONTAL STEPPER TRACK */}
+              {(() => {
+                const isFullyDone = selectedRequest.status === "Completed";
+                const activeIdx = getCurrentStepIndex(selectedRequest.status);
+                const progressPercent = isFullyDone 
+                  ? 100 
+                  : Math.round((activeIdx / (steps.length - 1)) * 100);
+                const currentStep = steps[activeIdx];
+
+                return (
+                  <div className="space-y-6">
+                    {/* Stepper Header */}
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                          <Clock className="w-4 h-4 text-[#002B66]" />
+                          <span>Citizen's Charter Processing Progress</span>
+                        </h3>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          5-step official MSME assistance workflow under the Capiz LEDIP & BDD Charter
+                        </p>
+                      </div>
+
+                      {isFullyDone ? (
+                        <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+                          100% Completed
+                        </span>
+                      ) : (
+                        <span className="text-xs font-black text-[#002B66] bg-blue-50 px-3 py-1 rounded-full border border-blue-100">
+                          Milestone {activeIdx + 1} of {steps.length} ({progressPercent}%)
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Horizontal Stepper Component */}
+                    <div className="py-2 overflow-x-auto scrollbar-none">
+                      <div className="min-w-[620px] relative px-4">
+                        {/* Background Track Line */}
+                        <div className="absolute top-5 left-8 right-8 h-1 bg-slate-200 -translate-y-1/2 z-0" />
+                        {/* Active Progress Line */}
+                        <div 
+                          className="absolute top-5 left-8 h-1 transition-all duration-500 z-0 bg-emerald-500"
+                          style={{ 
+                            width: isFullyDone 
+                              ? "calc(100% - 4rem)" 
+                              : `calc(${progressPercent}% * (100% - 4rem) / 100)` 
+                          }}
+                        />
+
+                        {/* 5 Step Nodes Horizontally */}
+                        <div className="grid grid-cols-5 gap-2 relative z-10">
+                          {steps.map((step, idx) => {
+                            const isCompleted = idx < activeIdx || (isFullyDone && idx === 4);
+                            const isActive = idx === activeIdx && !isFullyDone;
+
+                            return (
+                              <div key={step.num} className="flex flex-col items-center text-center">
+                                {/* Step Circle */}
+                                <div className={`w-10 h-10 rounded-full border-2 flex items-center justify-center transition-all mb-2.5 ${
+                                  isCompleted
+                                    ? "bg-emerald-500 border-emerald-500 text-white shadow-xs"
+                                    : isActive
+                                      ? "bg-[#002B66] border-[#002B66] text-white ring-4 ring-blue-100 shadow-md scale-105"
+                                      : "bg-white border-slate-300 text-slate-300"
+                                }`}>
+                                  {isCompleted ? (
+                                    <Check className="w-5 h-5 stroke-[2.5]" />
+                                  ) : (
+                                    <span className="text-xs font-black">{step.num}</span>
+                                  )}
+                                </div>
+
+                                {/* Title */}
+                                <p className={`text-xs font-bold leading-tight line-clamp-1 ${
+                                  isActive 
+                                    ? "text-[#002B66]" 
+                                    : isCompleted 
+                                      ? "text-slate-800" 
+                                      : "text-slate-400"
+                                }`}>
+                                  {step.title}
+                                </p>
+
+                                {/* Status Subtext */}
+                                <div className="mt-1">
+                                  {isCompleted ? (
+                                    <span className="text-[10px] text-emerald-600 font-extrabold flex items-center justify-center gap-0.5">
+                                      ✓ Verified
+                                    </span>
+                                  ) : isActive ? (
+                                    <span className="inline-block px-2 py-0.5 rounded-full bg-blue-100 text-[#002B66] font-extrabold text-[9px] uppercase tracking-wider">
+                                      In Progress
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] text-slate-400 font-medium">
+                                      Step {step.num}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Active Milestone / Status Focus Banner */}
+                    <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-50/90 via-indigo-50/60 to-slate-50 border border-blue-200/90 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div className="flex items-start gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-[#002B66] text-white flex items-center justify-center shrink-0 shadow-xs">
+                          <Clock className="w-5 h-5" />
+                        </div>
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                              Active Stage: Step {currentStep.num} — {currentStep.title}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-[#002B66]">
+                              Live Charter Flow
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-600 font-medium leading-relaxed">
+                            {currentStep.action}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-4 text-xs shrink-0 border-t md:border-t-0 md:border-l border-blue-200/80 pt-3 md:pt-0 md:pl-5">
+                        <div>
+                          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Responsible Unit</span>
+                          <span className="font-extrabold text-slate-800">{currentStep.officer}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Standard Turnaround</span>
+                          <span className="font-extrabold text-[#002B66]">{currentStep.time}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Official Provincial / BDD Notes (If Available) */}
+              {selectedRequest.admin_notes && (
+                <div className="p-4 rounded-2xl space-y-1.5 text-left shadow-2xs bg-amber-50/70 border border-amber-200/90">
+                  <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+                    <span>Official Business Development Division Note:</span>
+                  </div>
+                  <p className="text-xs font-medium text-slate-800 leading-relaxed pl-6">
+                    "{selectedRequest.admin_notes}"
+                  </p>
+                </div>
+              )}
+
+              {/* Submitted Attachments Strip */}
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-100">
+                <div className="flex items-center gap-2">
+                  <FolderOpen className="w-4 h-4 text-[#002B66]" />
+                  <span className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                    Submitted Attachments
+                  </span>
+                  <span className="text-xs text-slate-400 font-medium">
+                    ({(selectedRequest.request_letter_path ? 1 : 0) + (selectedRequest.other_docs_path ? 1 : 0)} files)
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  {selectedRequest.request_letter_path && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const ext = selectedRequest.request_letter_path?.split(".").pop()?.toLowerCase() || "pdf";
+                        const safeName = (selectedRequest.company_name || "Enterprise").trim().replace(/[^\w\s-]/g, '').replace(/\s+/g, '_');
+                        setViewingDoc({
+                          title: "Official Request Letter",
+                          file_name: `Request_Letter_${safeName}.${ext}`,
+                          file_path: selectedRequest.request_letter_path,
+                          file_type: ext
+                        });
+                      }}
+                      className="px-3.5 py-2 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 rounded-xl text-xs font-bold text-slate-700 hover:text-[#002B66] flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-[#002B66]" />
+                      <span>View Request Letter</span>
+                    </button>
+                  )}
+
+                  {selectedRequest.other_docs_path && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const ext = selectedRequest.other_docs_path?.split(".").pop()?.toLowerCase() || "pdf";
+                        const safeName = (selectedRequest.company_name || "Enterprise").trim().replace(/[^\w\s-]/g, '').replace(/\s+/g, '_');
+                        setViewingDoc({
+                          title: "Pertinent Documents & Permits",
+                          file_name: `Pertinent_Documents_${safeName}.${ext}`,
+                          file_path: selectedRequest.other_docs_path!,
+                          file_type: ext
+                        });
+                      }}
+                      className="px-3.5 py-2 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 rounded-xl text-xs font-bold text-slate-700 hover:text-[#002B66] flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-[#002B66]" />
+                      <span>View Pertinent Documents</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-white border border-slate-200/80 rounded-3xl p-8 text-center space-y-3 shadow-xs">
+              <div className="w-12 h-12 rounded-2xl bg-blue-50 text-[#002B66] flex items-center justify-center mx-auto">
+                <Briefcase className="w-6 h-6" />
+              </div>
+              <h3 className="text-sm font-extrabold text-slate-800">Select an Assistance Request</h3>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                Choose a request from the dashboard registry below to view its live Citizen's Charter processing milestone and official correspondence.
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* ------------------------------------------------------------- */}
+        {/* SECTION 2: REQUEST REGISTRY & GUIDELINES                      */}
+        {/* ------------------------------------------------------------- */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column (7 cols): Requests Registry + Service Guidelines */}
-          <div className="lg:col-span-7 space-y-6">
-            {/* Active Requests List */}
+          {/* Left Column: Requests Registry (7 Cols) */}
+          <div className="lg:col-span-7 space-y-4">
             <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs space-y-4">
               {/* Header & Filter Controls */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <h2 className="text-base font-extrabold text-slate-900">
-                    Active Requests Dashboard
+                    Assistance Requests Registry
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Live tracking of MSME promotional and developmental assistance requests.
+                    Live records of enterprise promotional and developmental assistance applications.
                   </p>
                 </div>
 
@@ -487,7 +794,7 @@ export const MsmeAssistance: React.FC = () => {
                       <div
                         key={req.id}
                         id={`msme-request-card-${req.id}`}
-                        onClick={() => setSelectedRequest(req)}
+                        onClick={() => handleSelectRequest(req)}
                         className={`group p-4 border rounded-2xl cursor-pointer transition-all duration-200 text-left relative overflow-hidden ${
                           isSelected
                             ? "bg-blue-50/50 border-[#002B66] shadow-sm ring-1 ring-[#002B66]/20"
@@ -555,7 +862,10 @@ export const MsmeAssistance: React.FC = () => {
                 </div>
               )}
             </div>
+          </div>
 
+          {/* Right Column: Guidelines, FAQs & Assistance (5 Cols) */}
+          <div className="lg:col-span-5 space-y-6">
             {/* Assistance Workflow & Info Sheet */}
             <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs space-y-4">
               <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
@@ -611,7 +921,7 @@ export const MsmeAssistance: React.FC = () => {
                 <div className="space-y-1.5 text-xs text-slate-700 font-medium">
                   <div className="flex items-start gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0" />
-                    <span>Formal Request Letter detailing the specific promotional, product development, or marketing assistance needed.</span>
+                    <span>Formal Request Letter detailing specific promotional, product development, or marketing assistance needed.</span>
                   </div>
                   <div className="flex items-start gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0" />
@@ -620,260 +930,63 @@ export const MsmeAssistance: React.FC = () => {
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Right Column (5 cols): Stepper Timeline & Active Request Details */}
-          <div className="lg:col-span-5 space-y-6">
-            {selectedRequest ? (
-              <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs space-y-5 sticky top-6">
-                {/* Enterprise Header Banner */}
-                <div className="bg-gradient-to-br from-slate-900 via-[#002B66] to-[#0A3D82] text-white rounded-2xl p-4 shadow-sm relative overflow-hidden">
-                  <div className="absolute right-0 top-0 translate-x-4 -translate-y-4 w-32 h-32 bg-white/5 rounded-full pointer-events-none blur-xl" />
-                  
-                  <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-blue-200 uppercase tracking-widest">
-                    <span>Enterprise Profile</span>
-                    <span className="px-2 py-0.5 rounded-full bg-white/10 backdrop-blur-xs font-mono font-bold text-white border border-white/20">
-                      #REQ-{String(selectedRequest.id).padStart(3, "0")}
-                    </span>
-                  </div>
-
-                  <h3 className="text-base font-black text-white mt-2 leading-snug">
-                    {selectedRequest.company_name}
-                  </h3>
-
-                  <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-white/10 text-xs text-blue-100">
-                    <div>
-                      <span className="text-[10px] uppercase tracking-wider text-blue-300 block font-bold">Contact</span>
-                      <p className="font-semibold text-white truncate">{selectedRequest.contact_person}</p>
-                      {selectedRequest.phone && (
-                        <p className="text-[10px] text-blue-200 flex items-center gap-1 mt-0.5">
-                          <Phone className="w-3 h-3 text-blue-300" />
-                          <span>{selectedRequest.phone}</span>
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase tracking-wider text-blue-300 block font-bold">Classification</span>
-                      <p className="font-semibold text-white truncate">{selectedRequest.classification}</p>
-                      {selectedRequest.email && (
-                        <p className="text-[10px] text-blue-200 flex items-center gap-1 mt-0.5 truncate">
-                          <Mail className="w-3 h-3 text-blue-300 shrink-0" />
-                          <span className="truncate">{selectedRequest.email}</span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
+            {/* Assistance FAQs */}
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs space-y-3">
+              <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+                <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-[#002B66]">
+                  <HelpCircle className="w-4 h-4" />
                 </div>
-
-                {/* Overall Progress Indicator */}
-                {(() => {
-                  const currentIdx = getCurrentStepIndex(selectedRequest.status);
-                  const isFullyDone = selectedRequest.status === "Completed";
-                  const progressPercent = isFullyDone 
-                    ? 100 
-                    : Math.round(((currentIdx + 0.5) / steps.length) * 100);
-
-                  return (
-                    <div className="bg-slate-50 border border-slate-200/70 rounded-xl p-3.5 space-y-2">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-slate-700">
-                          {isFullyDone ? "Assistance Cycle Completed" : `Processing Step ${currentIdx + 1} of ${steps.length}`}
-                        </span>
-                        <span className="font-extrabold text-[#002B66]">
-                          {progressPercent}% Progress
-                        </span>
-                      </div>
-                      <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-                        <div 
-                          className={`h-full transition-all duration-500 rounded-full ${
-                            isFullyDone ? "bg-emerald-500" : "bg-[#002B66]"
-                          }`}
-                          style={{ width: `${progressPercent}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {/* Live Timeline Tracker */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                      <Clock className="w-4 h-4 text-[#002B66]" />
-                      <span>Live Processing Timeline</span>
-                    </h4>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                      5-Step Cycle
-                    </span>
-                  </div>
-
-                  <div className="relative pl-6 space-y-5 text-left before:content-[''] before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-[2px] before:bg-slate-200">
-                    {steps.map((step, idx) => {
-                      const currentIdx = getCurrentStepIndex(selectedRequest.status);
-                      const isCompleted = idx < currentIdx || (selectedRequest.status === "Completed" && idx === 4);
-                      const isActive = idx === currentIdx && !isCompleted;
-
-                      return (
-                        <div key={step.num} className="relative group">
-                          {/* Bullet / Step Marker */}
-                          <div className={`absolute -left-[30px] top-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all shadow-xs z-10 ${
-                            isCompleted
-                              ? "bg-emerald-500 border-emerald-500 text-white"
-                              : isActive
-                                ? "bg-[#002B66] border-[#002B66] text-white ring-4 ring-blue-100 animate-pulse"
-                                : "bg-white border-slate-300 text-slate-400"
-                          }`}>
-                            {isCompleted ? (
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                            ) : (
-                              <span className="text-[10px] font-extrabold">{step.num}</span>
-                            )}
-                          </div>
-
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <p className={`font-black text-xs ${
-                                isActive ? "text-[#002B66]" : isCompleted ? "text-slate-800" : "text-slate-500"
-                              }`}>
-                                Step {step.num}: {step.title}
-                              </p>
-                              {isActive && (
-                                <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-blue-100 text-[#002B66] uppercase tracking-wider">
-                                  Current Action
-                                </span>
-                              )}
-                              {isCompleted && (
-                                <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-0.5">
-                                  ✓ Done
-                                </span>
-                              )}
-                            </div>
-
-                            <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                              {step.action}
-                            </p>
-                            
-                            {/* Officer & SLA context when active */}
-                            {isActive && (
-                              <div className="mt-2.5 p-3 bg-blue-50/70 border border-blue-100 rounded-xl space-y-1.5 text-[11px] font-semibold text-slate-700 shadow-2xs">
-                                <div className="flex items-center gap-1.5 text-slate-800">
-                                  <User className="w-3.5 h-3.5 text-[#002B66] shrink-0" />
-                                  <span className="font-extrabold text-[#002B66]">Responsible: </span>
-                                  <span>{step.officer}</span>
-                                </div>
-                                <div className="flex items-center gap-1.5 text-slate-500">
-                                  <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                  <span className="font-bold text-slate-600">Standard Duration: </span>
-                                  <span>{step.time}</span>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-900">Assistance FAQs</h3>
+                  <p className="text-[11px] text-slate-500">Essential details regarding the MSME assistance process</p>
                 </div>
+              </div>
 
-                {/* Documents Download */}
-                <div className="pt-4 border-t border-slate-100 space-y-2.5 text-left">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                      <FolderOpen className="w-4 h-4 text-[#002B66]" />
-                      <span>Submitted Attachments</span>
-                    </h4>
-                    <span className="text-[10px] font-bold text-slate-400">
-                      {(selectedRequest.request_letter_path ? 1 : 0) + (selectedRequest.other_docs_path ? 1 : 0)} files
-                    </span>
-                  </div>
-
-                  <div className="space-y-2">
-                    {selectedRequest.request_letter_path ? (
-                      <button
-                        type="button"
-                        onClick={() => downloadFileDirectly(selectedRequest.request_letter_path, `Official_Request_Letter_${selectedRequest.company_name.trim().replace(/\s+/g, '_')}.pdf`)}
-                        className="p-3 bg-slate-50 hover:bg-blue-50/80 border border-slate-200/80 hover:border-blue-200 rounded-xl text-xs font-bold text-slate-800 hover:text-[#002B66] flex items-center justify-between transition-all group shadow-2xs w-full text-left cursor-pointer"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-8 h-8 rounded-lg bg-red-50 border border-red-100 text-red-600 flex items-center justify-center shrink-0">
-                            <FileText className="w-4 h-4" />
-                          </div>
-                          <div className="truncate">
-                            <p className="font-extrabold text-slate-900 truncate">Official Request Letter</p>
-                            <p className="text-[10px] text-slate-400 font-medium">Letter of Intent / Application</p>
-                          </div>
-                        </div>
-                        <div className="w-7 h-7 rounded-lg bg-white group-hover:bg-[#002B66] text-slate-500 group-hover:text-white flex items-center justify-center transition-colors shadow-2xs">
-                          <Download className="w-3.5 h-3.5" />
-                        </div>
-                      </button>
-                    ) : (
-                      <div className="p-3 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-400">
-                        No request letter found.
+              <div className="space-y-2">
+                {faqs.map((faq, idx) => (
+                  <div 
+                    key={idx}
+                    className="border border-slate-200/70 rounded-xl overflow-hidden transition-all"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
+                      className="w-full p-3 text-left flex items-center justify-between gap-3 bg-slate-50/60 hover:bg-slate-100/70 transition-colors cursor-pointer"
+                    >
+                      <span className="text-xs font-bold text-slate-800">{faq.q}</span>
+                      <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${openFaq === idx ? "rotate-180" : ""}`} />
+                    </button>
+                    {openFaq === idx && (
+                      <div className="p-3 bg-white text-xs text-slate-600 leading-relaxed border-t border-slate-100">
+                        {faq.a}
                       </div>
                     )}
-
-                    {selectedRequest.other_docs_path && (
-                      <button
-                        type="button"
-                        onClick={() => downloadFileDirectly(selectedRequest.other_docs_path, `Pertinent_Documents_${selectedRequest.company_name.trim().replace(/\s+/g, '_')}`)}
-                        className="p-3 bg-slate-50 hover:bg-blue-50/80 border border-slate-200/80 hover:border-blue-200 rounded-xl text-xs font-bold text-slate-800 hover:text-[#002B66] flex items-center justify-between transition-all group shadow-2xs w-full text-left cursor-pointer"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 text-[#002B66] flex items-center justify-center shrink-0">
-                            <FolderOpen className="w-4 h-4" />
-                          </div>
-                          <div className="truncate">
-                            <p className="font-extrabold text-slate-900 truncate">Pertinent Documents & Permits</p>
-                            <p className="text-[10px] text-slate-400 font-medium">Supplementary Business Records</p>
-                          </div>
-                        </div>
-                        <div className="w-7 h-7 rounded-lg bg-white group-hover:bg-[#002B66] text-slate-500 group-hover:text-white flex items-center justify-center transition-colors shadow-2xs">
-                          <Download className="w-3.5 h-3.5" />
-                        </div>
-                      </button>
-                    )}
                   </div>
-                </div>
+                ))}
+              </div>
+            </div>
 
-                {/* Division Feedback Notes */}
-                {selectedRequest.admin_notes && (
-                  <div className="pt-4 border-t border-slate-100 space-y-2 text-left">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-1.5 text-blue-900">
-                        <AlertCircle className="w-4 h-4 text-blue-600" />
-                        <span>Division Feedback & Resolution</span>
-                      </h4>
-                      <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
-                        Official Action
-                      </span>
-                    </div>
-                    
-                    <div className="p-4 bg-gradient-to-r from-blue-50/80 to-slate-50 border border-blue-200/80 rounded-2xl space-y-2 shadow-2xs">
-                      <div className="flex items-center gap-2 text-[11px] font-bold text-slate-700">
-                        <div className="w-5 h-5 rounded-full bg-[#002B66] text-white flex items-center justify-center text-[9px] font-extrabold">
-                          B
-                        </div>
-                        <span>Business Development Division Note:</span>
-                      </div>
-                      <p className="text-xs font-semibold text-slate-800 leading-relaxed pl-7">
-                        "{selectedRequest.admin_notes}"
-                      </p>
-                    </div>
-                  </div>
-                )}
+            {/* Quick Contact & Assistance Card */}
+            <div className="bg-gradient-to-br from-slate-900 to-[#002B66] text-white rounded-3xl p-6 shadow-xs space-y-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-amber-300" />
+                <h4 className="text-sm font-extrabold text-white">Need Technical Guidance?</h4>
               </div>
-            ) : (
-              <div className="bg-white border border-slate-200/80 rounded-2xl p-8 shadow-xs text-center space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
-                  <FileCheck2 className="w-6 h-6" />
+              <p className="text-xs text-blue-100/90 leading-relaxed font-medium">
+                For direct inquiries regarding trade fair invitations, provincial packaging assistance, or FDA/DTI registration endorsements, connect directly with our officers.
+              </p>
+              <div className="pt-2 border-t border-white/10 space-y-1.5 text-xs text-blue-200">
+                <div className="flex items-center gap-2">
+                  <Building2 className="w-3.5 h-3.5 text-blue-300" />
+                  <span>Business Development Division, Provincial Capitol, Roxas City</span>
                 </div>
-                <h3 className="text-sm font-extrabold text-slate-800">Select a Request</h3>
-                <p className="text-xs text-slate-500 max-w-xs mx-auto">
-                  Click on any MSME request from the dashboard to track its 5-step processing timeline and review official correspondence.
-                </p>
+                <div className="flex items-center gap-2">
+                  <Clock className="w-3.5 h-3.5 text-blue-300" />
+                  <span>Monday – Friday, 8:00 AM – 5:00 PM (PST)</span>
+                </div>
               </div>
-            )}
+            </div>
           </div>
         </div>
 
@@ -1150,6 +1263,13 @@ export const MsmeAssistance: React.FC = () => {
               </form>
             </div>
           </div>
+        )}
+        {/* Inline Document Previewer Modal (DOCX, PDF, Images) */}
+        {viewingDoc && (
+          <DocumentViewerModal
+            document={viewingDoc}
+            onClose={() => setViewingDoc(null)}
+          />
         )}
       </div>
     </ClientMainLayout>
