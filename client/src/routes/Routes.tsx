@@ -17,6 +17,7 @@ const Dashboard = lazyWithDelay(() => import("../pages/Dashboard"))
 const Login = lazyWithDelay(() => import("../pages/auth/Login"))
 const ManageUsers = lazyWithDelay(() => import("../pages/Users/ManageUsers"))
 const UserLogin = lazyWithDelay(() => import("../pages/auth/UserLogin"))
+const RegisterWithInvitation = lazyWithDelay(() => import("../pages/auth/RegisterWithInvitation"))
 const UserDashboard = lazyWithDelay(() => import("../pages/UserDashboard"))
 const InvestmentManagement = lazyWithDelay(() => import("../pages/InvestmentManagement/InvestmentManagement"))
 const InvestorPortal = lazyWithDelay(() => import("../pages/user/InvestorPortal"))
@@ -51,6 +52,12 @@ export const Routes = createBrowserRouter([
     path: PATHS.USER_LOGIN,
     element: (
       withSuspense(UserLogin)
+    ),
+  },
+  {
+    path: PATHS.REGISTER,
+    element: (
+      withSuspense(RegisterWithInvitation)
     ),
   },
   {

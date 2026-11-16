@@ -18,6 +18,7 @@ use App\Http\Controllers\API\v1\AdminDashboardController;
 use App\Http\Controllers\API\v1\MsmeController;
 use App\Http\Controllers\API\v1\ParentOpportunityController;
 use App\Http\Controllers\API\v1\NotificationController;
+use App\Http\Controllers\API\v1\InvitationController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,10 @@ use Illuminate\Support\Facades\Route;
 // We use 'throttle:5,1' to allow only 5 attempts per minute (Security!)
 Route::post('/v1/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 Route::post('/v1/user/login', [UserAuthController::class, 'login'])->middleware('throttle:5,1');
+
+// Invitation Verification & Registration (Anti-unauthorized public endpoints)
+Route::get('/v1/invitations/verify', [InvitationController::class, 'verify'])->middleware('throttle:10,1');
+Route::post('/v1/invitations/register', [InvitationController::class, 'register'])->middleware('throttle:10,1');
 
 // Public/Dashboard read endpoints
 Route::get('/v1/parent-opportunities', [ParentOpportunityController::class, 'index']);
@@ -161,6 +166,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Indicator Manual Upload (Data Entry)
         Route::post('/v1/admin/manual-upload', [AdminManualUploadController::class, 'upload']);
+
+        // Registration Invitations Management (Admin & Staff)
+        Route::get('/v1/invitations', [InvitationController::class, 'index']);
+        Route::post('/v1/invitations', [InvitationController::class, 'store']);
+        Route::delete('/v1/invitations/{id}', [InvitationController::class, 'revoke']);
 
         // Aggregated Management Dashboard
         Route::get('/v1/admin/dashboard', [AdminDashboardController::class, 'index']);

@@ -6,6 +6,7 @@ export const PATHS = {
   HOME: "/",
   LOGIN: "/login",
   USER_LOGIN: "/user/login",
+  REGISTER: "/register",
   NEWS: "/news",
   NEWS_DETAIL: "/news/:slug",
 
