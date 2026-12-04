@@ -25,8 +25,11 @@ import {
   X, 
   Loader2, 
   Phone, 
-  Mail, 
-  Calendar
+  Mail,
+  Calendar,
+  Check,
+  ArrowLeft,
+  ArrowRight
 } from "lucide-react";
 
 type MsmeImageSlot = "logo" | "cover" | "product_image_1" | "product_image_2" | "product_image_3";
@@ -79,6 +82,10 @@ export const ManageMsmes: React.FC = () => {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentMsme, setCurrentMsme] = useState<MsmeData | null>(null);
+
+  // Wizard Step State
+  const [currentStep, setCurrentStep] = useState(1);
+  const totalSteps = 4;
 
   // Detail Modal State
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
@@ -219,6 +226,7 @@ export const ManageMsmes: React.FC = () => {
 
   const openAddModal = () => {
     setCurrentMsme(null);
+    setCurrentStep(1);
     setBusinessName("");
     setOwnerName("");
     setCategoryId(categories[0]?.id ? categories[0].id.toString() : "");
@@ -242,6 +250,7 @@ export const ManageMsmes: React.FC = () => {
 
   const openEditModal = (msme: MsmeData) => {
     setCurrentMsme(msme);
+    setCurrentStep(1);
     setBusinessName(msme.business_name);
     setOwnerName(msme.owner_name);
     setCategoryId(msme.category_id ? msme.category_id.toString() : "");
@@ -272,6 +281,37 @@ export const ManageMsmes: React.FC = () => {
   const openDetailsModal = (msme: MsmeData) => {
     setMsmeDetails(msme);
     setIsDetailModalOpen(true);
+  };
+
+  const isStepValid = (step: number): boolean => {
+    if (step === 1) {
+      return Boolean(
+        businessName.trim() &&
+          ownerName.trim() &&
+          categoryId &&
+          enterpriseType &&
+          dateRegistered &&
+          businessDescription.trim()
+      );
+    }
+
+    if (step === 2) {
+      return Boolean(
+        municipalityId &&
+          barangay.trim() &&
+          completeAddress.trim() &&
+          contactNumber.trim() &&
+          status
+      );
+    }
+
+    return true;
+  };
+
+  const handleNext = () => {
+    if (isStepValid(currentStep)) {
+      setCurrentStep((prev) => Math.min(prev + 1, totalSteps));
+    }
   };
 
   // Form submission handler
@@ -318,6 +358,7 @@ export const ManageMsmes: React.FC = () => {
       }
 
       setIsModalOpen(false);
+      setCurrentStep(1);
       await fetchMsmes({ silent: true });
       await fetchStats();
       publishLiveSync(["msmes", "dashboard"]);
@@ -750,326 +791,420 @@ export const ManageMsmes: React.FC = () => {
                   {currentMsme ? "Edit MSME Record" : "Add New MSME Business"}
                 </h3>
                 <button
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={() => { setIsModalOpen(false); setCurrentStep(1); }}
                   className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-all"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              {/* Form Content */}
-              <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
-                
-                {/* 1. Basic Info Row */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">Business Name *</label>
-                    <input
-                      type="text"
-                      required
-                      value={businessName}
-                      onChange={(e) => setBusinessName(e.target.value)}
-                      placeholder="e.g. Capiz Seafoods Processing"
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">Owner / Contact Person Name *</label>
-                    <input
-                      type="text"
-                      required
-                      value={ownerName}
-                      onChange={(e) => setOwnerName(e.target.value)}
-                      placeholder="e.g. Juan Dela Cruz"
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
-                    />
-                  </div>
-                </div>
+              {/* Stepper */}
+              <div className="shrink-0 px-6 pt-5 pb-4 border-b border-slate-100 bg-slate-50/50">
+                <div className="relative w-full">
+                  {/* Progress track */}
+                  <div className="absolute top-[18px] left-0 right-0 h-0.5 bg-slate-200 rounded-full" />
+                  <div
+                    className="absolute top-[18px] left-0 h-0.5 bg-blue-600 rounded-full transition-all duration-300"
+                    style={{ width: `${((currentStep - 1) / (totalSteps - 1)) * 100}%` }}
+                  />
+                  <div className="relative flex items-start justify-between">
+                    {["General Info", "Location & Contact", "Media Uploads", "Showcase"].map((label, index) => {
+                      const step = index + 1;
+                      const isCompleted = currentStep > step;
+                      const isActive = currentStep === step;
 
-                {/* 2. Categorization & Size */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">Category / Industry Sector *</label>
-                    <select
-                      value={categoryId}
-                      onChange={(e) => setCategoryId(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
-                    >
-                      {categories.map(c => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">Enterprise Size *</label>
-                    <select
-                      value={enterpriseType}
-                      onChange={(e) => setEnterpriseType(e.target.value as any)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
-                    >
-                      <option value="Micro">Micro (≤ ₱3M assets)</option>
-                      <option value="Small">Small (₱3M - ₱15M assets)</option>
-                      <option value="Medium">Medium (₱15M - ₱100M assets)</option>
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">Registration Date *</label>
-                    <input
-                      type="date"
-                      required
-                      value={dateRegistered}
-                      onChange={(e) => setDateRegistered(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
-                    />
-                  </div>
-                </div>
-
-                {/* 3. Address Row */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">Municipality *</label>
-                    <select
-                      value={municipalityId}
-                      onChange={(e) => setMunicipalityId(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
-                    >
-                      {municipalities.map(m => (
-                        <option key={m.id} value={m.id}>{m.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">Barangay *</label>
-                    <input
-                      type="text"
-                      required
-                      value={barangay}
-                      onChange={(e) => setBarangay(e.target.value)}
-                      placeholder="e.g. Sublangon"
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">Complete Address Street *</label>
-                    <input
-                      type="text"
-                      required
-                      value={completeAddress}
-                      onChange={(e) => setCompleteAddress(e.target.value)}
-                      placeholder="e.g. Coastal Road, Sublangon"
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
-                    />
-                  </div>
-                </div>
-
-                {/* 4. Contacts */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">Contact Phone Number *</label>
-                    <input
-                      type="text"
-                      required
-                      value={contactNumber}
-                      onChange={(e) => setContactNumber(e.target.value)}
-                      placeholder="e.g. 09171234567"
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">Email Address (Optional)</label>
-                    <input
-                      type="email"
-                      value={emailAddress}
-                      onChange={(e) => setEmailAddress(e.target.value)}
-                      placeholder="e.g. shop@business.com"
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
-                    />
-                  </div>
-                </div>
-
-                {/* 5. Business Description & Services */}
-                <div className="space-y-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">Business Description *</label>
-                    <textarea
-                      required
-                      rows={3}
-                      value={businessDescription}
-                      onChange={(e) => setBusinessDescription(e.target.value)}
-                      placeholder="Provide details about the company's background, vision, and operations..."
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 resize-y"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">Products / Services (Comma-separated)</label>
-                    <textarea
-                      rows={2}
-                      value={productsServices}
-                      onChange={(e) => setProductsServices(e.target.value)}
-                      placeholder="e.g. Canned Tuna, Cold Storage, Crab Seedlings"
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 resize-y"
-                    />
-                  </div>
-                </div>
-
-                {/* 6. Coordinates & Status */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">Latitude Coordinate (Optional)</label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={latitude}
-                      onChange={(e) => setLatitude(e.target.value)}
-                      placeholder="e.g. 11.5852"
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">Longitude Coordinate (Optional)</label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={longitude}
-                      onChange={(e) => setLongitude(e.target.value)}
-                      placeholder="e.g. 122.7533"
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">Public Status *</label>
-                    <select
-                      value={status}
-                      onChange={(e) => setStatus(e.target.value as any)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
-                    >
-                      <option value="Active">Active (Visible Publicly)</option>
-                      <option value="Inactive">Inactive / Suspended</option>
-                      <option value="Pending Approval">Pending Approval (Hidden)</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* 7 & 8. Business Logo & Cover Photo Uploads */}
-                {[
-                  {
-                    slot: "logo" as MsmeImageSlot,
-                    title: "Business Logo / Image",
-                    buttonLabel: "Choose Logo Image File",
-                    errorLabel: "Logo image",
-                  },
-                  {
-                    slot: "cover" as MsmeImageSlot,
-                    title: "Business Cover Photo",
-                    buttonLabel: "Choose Cover Image File",
-                    errorLabel: "Cover image",
-                  },
-                ].map((item) => (
-                  <div key={item.slot} className="space-y-2">
-                    <label className="text-xs font-extrabold text-slate-600 block">{item.title}</label>
-                    <div className="flex flex-col sm:flex-row items-center gap-4 p-4 border border-dashed border-slate-200 rounded-2xl bg-slate-50/50 hover:bg-slate-50 transition-all">
-                      <div className="shrink-0 w-24 h-24 bg-white rounded-xl overflow-hidden border border-slate-100 flex items-center justify-center">
-                        <ProjectImage
-                          src={imagePreviews[item.slot]}
-                          alt={`${item.title} preview`}
-                          className="w-full h-full object-cover"
-                          fallbackClassName="px-2 gap-1"
-                        />
-                      </div>
-                      <div className="flex-1 space-y-2 text-center sm:text-left">
-                        <p className="text-[11px] text-slate-500 font-medium">
-                          Upload a JPG, PNG, WEBP, or SVG image. Max limit size: 5MB.
-                        </p>
-                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                          <label className="inline-flex items-center gap-2 px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold cursor-pointer text-slate-700 shadow-sm transition-all">
-                            <Upload className="w-3.5 h-3.5" />
-                            {item.buttonLabel}
-                            <input
-                              type="file"
-                              accept="image/*"
-                              onChange={(e) => handleImageChange(item.slot, item.errorLabel, e)}
-                              className="hidden"
-                            />
-                          </label>
-                          {imagePreviews[item.slot] && (
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveImage(item.slot)}
-                              className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-red-50 border border-red-200 rounded-xl text-xs font-bold text-red-600 shadow-sm transition-all cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              Remove image
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-
-                {/* 9. Featured Products Showcase Images */}
-                <div className="space-y-2">
-                  <label className="text-xs font-extrabold text-slate-600 block">Featured Product Showcase Images (Up to 3)</label>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    {([1, 2, 3] as const).map((idx) => {
-                      const slot = `product_image_${idx}` as MsmeImageSlot;
                       return (
-                        <div key={slot} className="p-3 border border-dashed border-slate-200 rounded-2xl bg-slate-50/50 hover:bg-slate-50 transition-all flex flex-col items-center text-center gap-2.5">
-                          <div className="w-full h-24 bg-white rounded-xl overflow-hidden border border-slate-100 flex items-center justify-center">
-                            <ProjectImage
-                              src={imagePreviews[slot]}
-                              alt={`Product ${idx} preview`}
-                              className="w-full h-full object-cover"
-                              fallbackClassName="px-2 gap-1"
-                            />
-                          </div>
-                          <div className="w-full flex flex-col gap-1.5">
-                            <label className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-[10px] font-bold cursor-pointer text-slate-700 shadow-sm transition-all">
-                              <Upload className="w-3 h-3" />
-                              Product {idx}
-                              <input
-                                type="file"
-                                accept="image/*"
-                                onChange={(e) => handleImageChange(slot, "Product image", e)}
-                                className="hidden"
-                              />
-                            </label>
-                            {imagePreviews[slot] && (
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveImage(slot)}
-                                className="w-full inline-flex items-center justify-center gap-1 px-2.5 py-1 bg-white hover:bg-red-50 border border-red-200 rounded-xl text-[10px] font-bold text-red-600 shadow-xs transition-all cursor-pointer"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                                Remove image
-                              </button>
+                        <div key={step} className="flex flex-col items-center">
+                          <div className="relative">
+                            {isActive && (
+                              <div className="absolute inset-0 rounded-full border-2 border-blue-600 animate-ping" />
                             )}
+                            <div
+                              className={`relative w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs border-2 transition-all duration-300 ${
+                                isCompleted
+                                  ? "bg-blue-600 border-blue-600 text-white"
+                                  : isActive
+                                    ? "bg-white border-blue-600 text-blue-600 shadow-md shadow-blue-600/25"
+                                    : "bg-slate-50 border-slate-200 text-slate-400"
+                              }`}
+                            >
+                              {isCompleted ? (
+                                <Check className="w-4 h-4 text-white stroke-[3px]" />
+                              ) : (
+                                <span>{step}</span>
+                              )}
+                            </div>
                           </div>
+                          <span
+                            className={`text-[10px] font-bold mt-1.5 text-center transition-all duration-300 ${
+                              isActive || isCompleted ? "text-blue-700" : "text-slate-400"
+                            }`}
+                          >
+                            {label}
+                          </span>
                         </div>
                       );
                     })}
                   </div>
                 </div>
+              </div>
 
+              {/* Form Content */}
+              <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
+                
+                {/* Step 1: General Info */}
+                {currentStep === 1 && (
+                  <div className="space-y-6">
+                    {/* 1. Basic Info Row */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-1">
+                        <label className="text-xs font-extrabold text-slate-600 block">Business Name *</label>
+                        <input
+                          type="text"
+                          required
+                          value={businessName}
+                          onChange={(e) => setBusinessName(e.target.value)}
+                          placeholder="e.g. Capiz Seafoods Processing"
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-extrabold text-slate-600 block">Owner / Contact Person Name *</label>
+                        <input
+                          type="text"
+                          required
+                          value={ownerName}
+                          onChange={(e) => setOwnerName(e.target.value)}
+                          placeholder="e.g. Juan Dela Cruz"
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
+                        />
+                      </div>
+                    </div>
+
+                    {/* 2. Categorization & Size */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="space-y-1">
+                        <label className="text-xs font-extrabold text-slate-600 block">Category / Industry Sector *</label>
+                        <select
+                          value={categoryId}
+                          onChange={(e) => setCategoryId(e.target.value)}
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
+                        >
+                          {categories.map(c => (
+                            <option key={c.id} value={c.id}>{c.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-extrabold text-slate-600 block">Enterprise Size *</label>
+                        <select
+                          value={enterpriseType}
+                          onChange={(e) => setEnterpriseType(e.target.value as any)}
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
+                        >
+                          <option value="Micro">Micro (≤ ₱3M assets)</option>
+                          <option value="Small">Small (₱3M - ₱15M assets)</option>
+                          <option value="Medium">Medium (₱15M - ₱100M assets)</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-extrabold text-slate-600 block">Registration Date *</label>
+                        <input
+                          type="date"
+                          required
+                          value={dateRegistered}
+                          onChange={(e) => setDateRegistered(e.target.value)}
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
+                        />
+                      </div>
+                    </div>
+
+                    {/* 5. Business Description & Services */}
+                    <div className="space-y-4">
+                      <div className="space-y-1">
+                        <label className="text-xs font-extrabold text-slate-600 block">Business Description *</label>
+                        <textarea
+                          required
+                          rows={3}
+                          value={businessDescription}
+                          onChange={(e) => setBusinessDescription(e.target.value)}
+                          placeholder="Provide details about the company's background, vision, and operations..."
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 resize-y"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-extrabold text-slate-600 block">Products / Services (Comma-separated)</label>
+                        <textarea
+                          rows={2}
+                          value={productsServices}
+                          onChange={(e) => setProductsServices(e.target.value)}
+                          placeholder="e.g. Canned Tuna, Cold Storage, Crab Seedlings"
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 resize-y"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Step 2: Location & Contact */}
+                {currentStep === 2 && (
+                  <div className="space-y-6">
+                    {/* 3. Address Row */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="space-y-1">
+                        <label className="text-xs font-extrabold text-slate-600 block">Municipality *</label>
+                        <select
+                          value={municipalityId}
+                          onChange={(e) => setMunicipalityId(e.target.value)}
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
+                        >
+                          {municipalities.map(m => (
+                            <option key={m.id} value={m.id}>{m.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-extrabold text-slate-600 block">Barangay *</label>
+                        <input
+                          type="text"
+                          required
+                          value={barangay}
+                          onChange={(e) => setBarangay(e.target.value)}
+                          placeholder="e.g. Sublangon"
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-extrabold text-slate-600 block">Complete Address Street *</label>
+                        <input
+                          type="text"
+                          required
+                          value={completeAddress}
+                          onChange={(e) => setCompleteAddress(e.target.value)}
+                          placeholder="e.g. Coastal Road, Sublangon"
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
+                        />
+                      </div>
+                    </div>
+
+                    {/* 4. Contacts */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-1">
+                        <label className="text-xs font-extrabold text-slate-600 block">Contact Phone Number *</label>
+                        <input
+                          type="text"
+                          required
+                          value={contactNumber}
+                          onChange={(e) => setContactNumber(e.target.value)}
+                          placeholder="e.g. 09171234567"
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-extrabold text-slate-600 block">Email Address (Optional)</label>
+                        <input
+                          type="email"
+                          value={emailAddress}
+                          onChange={(e) => setEmailAddress(e.target.value)}
+                          placeholder="e.g. shop@business.com"
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
+                        />
+                      </div>
+                    </div>
+
+                    {/* 6. Coordinates & Status */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="space-y-1">
+                        <label className="text-xs font-extrabold text-slate-600 block">Latitude Coordinate (Optional)</label>
+                        <input
+                          type="number"
+                          step="any"
+                          value={latitude}
+                          onChange={(e) => setLatitude(e.target.value)}
+                          placeholder="e.g. 11.5852"
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-extrabold text-slate-600 block">Longitude Coordinate (Optional)</label>
+                        <input
+                          type="number"
+                          step="any"
+                          value={longitude}
+                          onChange={(e) => setLongitude(e.target.value)}
+                          placeholder="e.g. 122.7533"
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-extrabold text-slate-600 block">Public Status *</label>
+                        <select
+                          value={status}
+                          onChange={(e) => setStatus(e.target.value as any)}
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800"
+                        >
+                          <option value="Active">Active (Visible Publicly)</option>
+                          <option value="Inactive">Inactive / Suspended</option>
+                          <option value="Pending Approval">Pending Approval (Hidden)</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Step 3: Media Uploads */}
+                {currentStep === 3 && (
+                  <div className="space-y-6">
+                    {/* 7 & 8. Business Logo & Cover Photo Uploads */}
+                    {[
+                      {
+                        slot: "logo" as MsmeImageSlot,
+                        title: "Business Logo / Image",
+                        buttonLabel: "Choose Logo Image File",
+                        errorLabel: "Logo image",
+                      },
+                      {
+                        slot: "cover" as MsmeImageSlot,
+                        title: "Business Cover Photo",
+                        buttonLabel: "Choose Cover Image File",
+                        errorLabel: "Cover image",
+                      },
+                    ].map((item) => (
+                      <div key={item.slot} className="space-y-2">
+                        <label className="text-xs font-extrabold text-slate-600 block">{item.title}</label>
+                        <div className="flex flex-col sm:flex-row items-center gap-4 p-4 border border-dashed border-slate-200 rounded-2xl bg-slate-50/50 hover:bg-slate-50 transition-all">
+                          <div className="shrink-0 w-24 h-24 bg-white rounded-xl overflow-hidden border border-slate-100 flex items-center justify-center">
+                            <ProjectImage
+                              src={imagePreviews[item.slot]}
+                              alt={`${item.title} preview`}
+                              className="w-full h-full object-cover"
+                              fallbackClassName="px-2 gap-1"
+                            />
+                          </div>
+                          <div className="flex-1 space-y-2 text-center sm:text-left">
+                            <p className="text-[11px] text-slate-500 font-medium">
+                              Upload a JPG, PNG, WEBP, or SVG image. Max limit size: 5MB.
+                            </p>
+                            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                              <label className="inline-flex items-center gap-2 px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold cursor-pointer text-slate-700 shadow-sm transition-all">
+                                <Upload className="w-3.5 h-3.5" />
+                                {item.buttonLabel}
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={(e) => handleImageChange(item.slot, item.errorLabel, e)}
+                                  className="hidden"
+                                />
+                              </label>
+                              {imagePreviews[item.slot] && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveImage(item.slot)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-red-50 border border-red-200 rounded-xl text-xs font-bold text-red-600 shadow-sm transition-all cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  Remove image
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Step 4: Product Showcase */}
+                {currentStep === 4 && (
+                  <div className="space-y-6">
+                    {/* 9. Featured Product Showcase Images */}
+                    <div className="space-y-2">
+                      <label className="text-xs font-extrabold text-slate-600 block">Featured Product Showcase Images (Up to 3)</label>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        {([1, 2, 3] as const).map((idx) => {
+                          const slot = `product_image_${idx}` as MsmeImageSlot;
+                          return (
+                            <div key={slot} className="p-3 border border-dashed border-slate-200 rounded-2xl bg-slate-50/50 hover:bg-slate-50 transition-all flex flex-col items-center text-center gap-2.5">
+                              <div className="w-full h-24 bg-white rounded-xl overflow-hidden border border-slate-100 flex items-center justify-center">
+                                <ProjectImage
+                                  src={imagePreviews[slot]}
+                                  alt={`Product ${idx} preview`}
+                                  className="w-full h-full object-cover"
+                                  fallbackClassName="px-2 gap-1"
+                                />
+                              </div>
+                              <div className="w-full flex flex-col gap-1.5">
+                                <label className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-[10px] font-bold cursor-pointer text-slate-700 shadow-sm transition-all">
+                                  <Upload className="w-3 h-3" />
+                                  Product {idx}
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={(e) => handleImageChange(slot, "Product image", e)}
+                                    className="hidden"
+                                  />
+                                </label>
+                                {imagePreviews[slot] && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveImage(slot)}
+                                    className="w-full inline-flex items-center justify-center gap-1 px-2.5 py-1 bg-white hover:bg-red-50 border border-red-200 rounded-xl text-[10px] font-bold text-red-600 shadow-xs transition-all cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                    Remove image
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </form>
 
               {/* Footer */}
-              <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-3 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-extrabold rounded-xl transition-all text-xs"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSubmit}
-                  disabled={isSubmitting}
-                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-extrabold rounded-xl shadow-md hover:shadow-blue-500/10 transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed text-xs"
-                >
-                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  {currentMsme ? "Save Changes" : "Register Business"}
-                </button>
+              <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
+                {currentStep > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setCurrentStep((prev) => Math.max(prev - 1, 1))}
+                    className="px-4 py-2 border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-extrabold rounded-xl transition-all text-xs flex items-center gap-2"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    Back
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => { setIsModalOpen(false); setCurrentStep(1); }}
+                    className="px-4 py-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-extrabold rounded-xl transition-all text-xs"
+                  >
+                    Cancel
+                  </button>
+                )}
+
+                {currentStep < totalSteps ? (
+                  <button
+                    type="button"
+                    onClick={handleNext}
+                    disabled={isSubmitting}
+                    className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-extrabold rounded-xl shadow-md hover:shadow-blue-500/10 transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed text-xs"
+                  >
+                    <ArrowRight className="w-3.5 h-3.5" />
+                    Next
+                  </button>
+                ) : (
+                  <button
+                    onClick={handleSubmit}
+                    disabled={isSubmitting}
+                    className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-extrabold rounded-xl shadow-md hover:shadow-blue-500/10 transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed text-xs"
+                  >
+                    {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    {currentMsme ? "Save Changes" : "Register Business"}
+                  </button>
+                )}
               </div>
 
             </div>
